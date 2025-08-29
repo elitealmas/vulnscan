@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ZAP Vulnerability Scanner</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="title">🛡️ ZAP Vulnerability Scanner</div>
+
+    <div class="card">
+      <div class="grid">
+        <div>
+          <label for="target">Target URL</label>
+          <input id="target" placeholder="https://example.com" />
+        </div>
+        <div>
+          <label for="scanMode">Scan Mode</label>
+          <div class="custom-select" id="scanModeDropdown">
+            <div class="selected">Passive</div>
+            <div class="options">
+              <div class="option">Passive</div>
+              <div class="option">Active</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <button class="btn btn-primary" id="btnStart">Start Scan</button>
+        <button class="btn btn-danger" id="btnCancel" disabled>Cancel</button>
+        <button class="btn btn-ghost" id="btnReport" disabled>Download PDF</button>
+        <span id="baseLabel"></span>
+      </div>
+
+      <div class="status-line">
+        <span id="statusText">Idle</span>
+        <span id="percentText">0%</span>
+      </div>
+      <div class="progress-wrap"><div class="progress-bar" id="bar"></div></div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <div>Findings</div>
+        <div class="row">
+          <input id="search" placeholder="Search…" />
+          <div class="custom-select" id="riskFilterDropdown">
+            <div class="selected">All risks</div>
+            <div class="options">
+              <div class="option">All risks</div>
+              <div class="option">High</div>
+              <div class="option">Medium</div>
+              <div class="option">Low</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="overflow:auto;">
+        <table id="tbl">
+          <thead>
+            <tr>
+              <th>Risk</th>
+              <th>Alert</th>
+              <th>URL / Evidence</th>
+              <th>Solution</th>
+              <th>Refs</th>
+            </tr>
+          </thead>
+          <tbody id="tbody">
+            <tr>
+              <td>-</td>
+              <td>-</td>
+              <td>-</td>
+              <td>-</td>
+              <td>-</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="app.js"></script>
+  <script>
+    // Dropdown JS
+    const dropdowns = document.querySelectorAll('.custom-select');
+    dropdowns.forEach(dropdown => {
+        const selected = dropdown.querySelector('.selected');
+        const optionsContainer = dropdown.querySelector('.options');
+        const options = dropdown.querySelectorAll('.option');
+
+        selected.addEventListener('click', () => {
+            dropdown.classList.toggle('open');
+        });
+
+        options.forEach(option => {
+            option.addEventListener('click', () => {
+                selected.textContent = option.textContent;
+                dropdown.classList.remove('open');
+            });
+        });
+    });
+
+    // Close dropdown if clicked outside
+    window.addEventListener('click', e => {
+        dropdowns.forEach(dropdown => {
+            if (!dropdown.contains(e.target)) {
+                dropdown.classList.remove('open');
+            }
+        });
+    });
+  </script>
+</body>
+</html>
