@@ -9,6 +9,9 @@ const percentText = document.getElementById('percentText');
 const progressBar = document.getElementById('bar');
 const tbody = document.getElementById('tbody');
 
+let scanId = null;
+let scanInterval = null;
+
 // ===== Dropdown Logic =====
 const scanModeSelected = scanModeDropdown.querySelector('.selected');
 const scanModeOptions = scanModeDropdown.querySelectorAll('.option');
@@ -27,10 +30,8 @@ window.addEventListener('click', e => {
     }
 });
 
-// ===== Scan Simulation =====
-let scanInterval = null;
-
-btnStart.addEventListener('click', () => {
+// ===== Start Scan =====
+btnStart.addEventListener('click', async () => {
     const targetURL = targetInput.value.trim();
     if (!targetURL) {
         alert('Please enter a Target URL.');
@@ -46,31 +47,60 @@ btnStart.addEventListener('click', () => {
     btnCancel.disabled = false;
     btnReport.disabled = true;
 
-    let progress = 0;
+    try {
+        // Call Node backend to start scan
+        const res = await fetch('http://localhost:3000/start-scan', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ target: targetURL })
+        });
+        const data = await res.json();
+        scanId = data.scanId;
 
-    // Simulate scan progress
-    scanInterval = setInterval(() => {
-        progress += Math.floor(Math.random() * 10) + 5; // random progress
-        if (progress >= 100) progress = 100;
+        // Poll for progress every 2 seconds
+        scanInterval = setInterval(async () => {
+            const statusRes = await fetch(`http://localhost:3000/scan-status/${scanId}`);
+            const statusData = await statusRes.json();
+            const progress = parseInt(statusData.progress, 10);
 
-        percentText.textContent = progress + '%';
-        progressBar.style.width = progress + '%';
+            percentText.textContent = progress + '%';
+            progressBar.style.width = progress + '%';
 
-        if (progress === 100) {
-            clearInterval(scanInterval);
-            statusText.textContent = 'Scan Complete';
-            btnStart.disabled = false;
-            btnCancel.disabled = true;
-            btnReport.disabled = false;
+            if (progress >= 100) {
+                clearInterval(scanInterval);
+                statusText.textContent = 'Scan Complete';
+                btnStart.disabled = false;
+                btnCancel.disabled = true;
+                btnReport.disabled = false;
 
-            populateTable(targetURL, scanModeSelected.textContent);
-        }
-    }, 500);
+                // Fetch results
+                const resultsRes = await fetch(`http://localhost:3000/scan-results/${scanId}`);
+                const resultsData = await resultsRes.json();
+                populateTable(resultsData.alerts);
+            }
+        }, 2000);
+
+    } catch (err) {
+        console.error(err);
+        alert('Error starting scan.');
+        statusText.textContent = 'Idle';
+        btnStart.disabled = false;
+        btnCancel.disabled = true;
+    }
 });
 
-// Cancel Scan
-btnCancel.addEventListener('click', () => {
+// ===== Cancel Scan =====
+btnCancel.addEventListener('click', async () => {
+    if (!scanId) return;
+
+    try {
+        await fetch(`http://localhost:3000/cancel-scan/${scanId}`);
+    } catch (err) {
+        console.error('Error cancelling scan:', err);
+    }
+
     clearInterval(scanInterval);
+    scanId = null;
     statusText.textContent = 'Idle';
     percentText.textContent = '0%';
     progressBar.style.width = '0%';
@@ -79,19 +109,10 @@ btnCancel.addEventListener('click', () => {
 });
 
 // ===== Populate Results Table =====
-function populateTable(url, mode) {
-    // For now, let's just mock data
-    const results = [
-        {risk: 'High', alert: 'SQL Injection', url: url + '/login', solution: 'Use prepared statements', refs: 'OWASP' },
-        {risk: 'Medium', alert: 'XSS', url: url + '/comment', solution: 'Escape output', refs: 'OWASP' },
-        // Uncomment the next line to test "no results"
-        // []
-    ];
-
+function populateTable(alerts) {
     tbody.innerHTML = '';
 
-    if (!results.length) {
-        // Show empty row with '-'
+    if (!alerts || alerts.length === 0) {
         const tr = document.createElement('tr');
         ['-', '-', '-', '-', '-'].forEach(val => {
             const td = document.createElement('td');
@@ -102,9 +123,9 @@ function populateTable(url, mode) {
         return;
     }
 
-    results.forEach(item => {
+    alerts.forEach(item => {
         const tr = document.createElement('tr');
-        ['risk', 'alert', 'url', 'solution', 'refs'].forEach(key => {
+        ['risk', 'alert', 'url', 'solution', 'references'].forEach(key => {
             const td = document.createElement('td');
             td.textContent = item[key] || '-';
             tr.appendChild(td);
